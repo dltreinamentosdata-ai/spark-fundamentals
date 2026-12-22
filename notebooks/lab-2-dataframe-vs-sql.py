@@ -153,7 +153,7 @@ df_schema_ddl.write.mode("overwrite").saveAsTable(TABELA_HISTORICO)
 # MAGIC %md
 # MAGIC Abra o **Catalog Explorer** e confirme que a tabela `bitcoin_historico` existe dentro do schema
 # MAGIC `spark_fundamentals`. É uma tabela gerenciada, em formato Delta — você não pediu Delta em lugar
-# MAGIC nenhum; é o padrão. (O módulo bônus abre essa caixa.)
+# MAGIC nenhum; é o padrão. (O módulo 6 abre essa caixa.)
 # MAGIC
 # MAGIC ## Exercício 5 — a prova de equivalência
 # MAGIC

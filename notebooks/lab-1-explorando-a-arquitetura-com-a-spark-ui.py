@@ -5,7 +5,7 @@
 # MAGIC **Fecha o Módulo 1.** Até aqui você só ouviu falar de Driver, Executor, DAG, Job → Stage → Task.
 # MAGIC Chegou a hora de ver isso na tela, ao vivo, rodando sobre um dataset real: o **histórico diário do
 # MAGIC BTC/USD**, extraído da API pública da Bitstamp — 18/08/2011 a 30/09/2026, 5.523 registros. Os Labs
-# MAGIC 1 a 4 trabalham sobre esse período **fechado**, pra que o seu número bata com o do vídeo. A carga
+# MAGIC 1 a 4 trabalham sobre esse período **fechado**, pra que o seu número bata com o deste notebook. A carga
 # MAGIC dos dias seguintes, um lote por dia, fica pro Lab 6.
 # MAGIC
 # MAGIC A aula 1.4 respondeu **por que 8 arquivos viraram 8 tasks**: eram 8 partições, e cada partição vira
@@ -19,7 +19,7 @@
 # MAGIC   *Advanced*. Em Standard a célula do `df.rdd` (Exercício 3) falha;
 # MAGIC - **Workers:** pelo menos 1. Em *single node* o Driver faz tudo sozinho e não há Worker pra
 # MAGIC   observar no Exercício 4;
-# MAGIC - **Photon:** desligado. Com ele ligado, os planos e a contagem de Jobs saem diferentes dos do vídeo;
+# MAGIC - **Photon:** desligado. Com ele ligado, os planos e a contagem de Jobs saem diferentes dos descritos aqui;
 # MAGIC - **Rede:** o cluster precisa de saída pra internet — o setup chama uma API pública.
 # MAGIC
 # MAGIC Serverless não serve pra este lab: ele abstrai os internals, e a ideia aqui é justamente olhar a
@@ -210,10 +210,8 @@ btc_df.count()
 # MAGIC   partição — aqui, 1 partição, então 1 task); o segundo soma esses parciais numa contagem final.
 # MAGIC   Mesmo um `count()` simples precisa de 2 etapas, porque o resultado depende de reunir o trabalho
 # MAGIC   de todas as partições;
-# MAGIC - é comum esse único `count()` aparecer como **2 Jobs** na lista. É o AQE (Adaptive Query
-# MAGIC   Execution, ligado por padrão): ele roda o primeiro Stage, mede o resultado e só então planeja o
-# MAGIC   segundo. No Job seguinte o primeiro Stage aparece como *skipped* — já estava pronto, não rodou de
-# MAGIC   novo;
+# MAGIC - é comum esse único `count()` aparecer como **2 Jobs** na lista. No Job seguinte o primeiro
+# MAGIC   Stage aparece como *skipped* — já estava pronto, não rodou de novo. Não é erro;
 # MAGIC - dentro de cada Stage, as **Tasks**.
 # MAGIC
 # MAGIC ## Exercício 4 — Spark UI × Master UI
@@ -250,7 +248,7 @@ print(type(btc_sem_action))  # ainda é só um plano, nenhum Job disparado
 # MAGIC ## Exercício 6 — o que está em cache (aba Storage)
 # MAGIC
 # MAGIC A aula 1.3 falou do cache do Executor: a região onde ficam as partições que você manda guardar.
-# MAGIC Aqui é só pra **ver** onde isso aparece — quando vale a pena usar cache é assunto do Advanced.
+# MAGIC Aqui é só pra **ver** onde isso aparece — quando vale a pena usar cache fica fora deste curso.
 # MAGIC `cache()` sozinho é lazy; o dado só vai pra memória quando uma action roda.
 
 # COMMAND ----------

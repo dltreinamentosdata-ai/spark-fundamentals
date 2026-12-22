@@ -5,11 +5,11 @@
 # MAGIC **Fecha o Módulo 4** — o último lab antes do fechamento (a aula 5.1 é recap, sem lab; o módulo
 # MAGIC de Delta Lake tem o Lab 6). Até aqui, "shuffle" era um
 # MAGIC desenho no board. Hoje você vai apontar, na Spark UI, o Stage exato onde ele acontece — primeiro na
-# MAGIC tabela do curso, depois no exemplo de vendas da aula 4.4, rodado de verdade.
+# MAGIC tabela do curso, depois no exemplo das negociações da aula 4.4, rodado de verdade.
 # MAGIC
 # MAGIC **Nota de escopo:** este lab é **reconhecimento**, não tuning. O objetivo é apontar onde o
 # MAGIC shuffle acontece e por quê — não otimizar tempo de execução. Medir e comparar performance de
-# MAGIC verdade é conteúdo do curso Advanced.
+# MAGIC verdade fica fora deste curso.
 # MAGIC
 # MAGIC **Ambiente:** o mesmo do Lab 1 — Databricks Runtime 17.3 LTS, compute clássico com pelo menos 1
 # MAGIC worker, access mode **Dedicated** (o lab usa `df.rdd`, que não é suportado em compute Standard nem
@@ -85,10 +85,10 @@ df.groupBy("faixa_preco").count().collect()
 
 # MAGIC %md
 # MAGIC Volte pra Spark UI e localize o que esse `groupBy` gerou. Agora são **2 Stages**, e o segundo
-# MAGIC depende do primeiro (com AQE, costumam aparecer como 2 Jobs, o segundo com o primeiro Stage
+# MAGIC depende do primeiro (costumam aparecer como 2 Jobs, o segundo com o primeiro Stage
 # MAGIC *skipped* — igual ao Lab 1). Abra o Stage final e procure a métrica **Shuffle Read**: é o dado que
 # MAGIC foi redistribuído pra agrupar por `faixa_preco`. No Stage anterior, a métrica irmã é **Shuffle
-# MAGIC Write**. (Só reconhecimento — ler essas métricas pra diagnosticar é conteúdo do Advanced.)
+# MAGIC Write**. (Só reconhecimento — ler essas métricas pra diagnosticar fica fora deste curso.)
 # MAGIC
 # MAGIC Repare também em quantas tasks o Stage final tem. O padrão de `spark.sql.shuffle.partitions` é
 # MAGIC 200, mas você não vai ver 200 tasks: o AQE olhou o tamanho real do dado e juntou as partições
@@ -111,7 +111,7 @@ df_repart.groupBy("faixa_preco").count().collect()
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC Na Spark UI esse trabalho tem **um Stage a mais** que o do Exercício 3 (com AQE, costuma aparecer
+# MAGIC Na Spark UI esse trabalho tem **um Stage a mais** que o do Exercício 3 (costuma aparecer
 # MAGIC como 3 Jobs, cada um reaproveitando os Stages anteriores como *skipped*). O Stage de leitura
 # MAGIC continua com 1 task (é ditado pela entrada, não pelo `repartition`), mas o Stage **logo depois do
 # MAGIC `repartition(8)`** tem **8 tasks** — é aí que a relação partição ↔ task aparece. O Stage final,
@@ -180,9 +180,9 @@ print(f"Cores: {cores} | alvo (3x): {particoes_alvo} | partições agora: {df_di
 # MAGIC paralelismo devolve. A régua de 2 a 3 tasks por core é pra dado que ocupa o cluster — aqui o
 # MAGIC objetivo foi só ver o número de partições obedecer à conta.
 # MAGIC
-# MAGIC ## Exercício 7 — o exemplo de vendas da aula 4.4, rodando
+# MAGIC ## Exercício 7 — o exemplo das negociações da aula 4.4, rodando
 # MAGIC
-# MAGIC A aula 4.4 desenhou o exemplo da lição oficial: 4 arquivos de vendas, `select` + `filter` (Map),
+# MAGIC A aula 4.4 desenhou o exemplo: 4 arquivos de negociações, `select` + `filter` (Map),
 # MAGIC `groupBy` (Shuffle), `agg` (Reduce). Vamos criar esses 4 arquivos num Volume e rodar.
 
 # COMMAND ----------
@@ -190,46 +190,46 @@ print(f"Cores: {cores} | alvo (3x): {particoes_alvo} | partições agora: {df_di
 import os
 
 spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOGO}.{SCHEMA}.{VOLUME}")
-CAMINHO_VENDAS = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/vendas"
-CAMINHO_SAIDA = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/vendas_por_id"
+CAMINHO_NEGOCIACOES = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/negociacoes"
+CAMINHO_SAIDA = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/total_por_moeda"
 
 arquivos = {
-    "file1.csv": "A,100,US\nC,200,US\nB,30,EU",
-    "file2.csv": "C,60,EU\nD,150,EU\nB,75,US",
-    "file3.csv": "A,120,US\nA,90,EU\nD,50,EU",
-    "file4.csv": "C,80,US\nC,140,EU\nB,110,US",
+    "file1.csv": "BTC,500,C1\nETH,220,C2\nSOL,80,C1",
+    "file2.csv": "ETH,130,C1\nADA,150,C2\nBTC,240,C2",
+    "file3.csv": "SOL,180,C1\nSOL,120,C2\nADA,100,C1",
+    "file4.csv": "BTC,310,C1\nETH,260,C2\nADA,170,C2",
 }
-os.makedirs(CAMINHO_VENDAS, exist_ok=True)
+os.makedirs(CAMINHO_NEGOCIACOES, exist_ok=True)
 for nome, linhas in arquivos.items():
-    with open(f"{CAMINHO_VENDAS}/{nome}", "w") as f:
-        f.write("id,amt,region\n" + linhas + "\n")
+    with open(f"{CAMINHO_NEGOCIACOES}/{nome}", "w") as f:
+        f.write("moeda,valor,corretora\n" + linhas + "\n")
 
 # COMMAND ----------
 
 from pyspark.sql.functions import sum as _sum
 
 # READ — 4 arquivos
-input_df = spark.read.csv(CAMINHO_VENDAS, header=True, schema="id STRING, amt INT, region STRING")
+input_df = spark.read.csv(CAMINHO_NEGOCIACOES, header=True, schema="moeda STRING, valor INT, corretora STRING")
 print("Partições de entrada:", input_df.rdd.getNumPartitions())
 
 # MAP — narrow, sem mover dado
-filtered_df = input_df.select("id", "amt").filter("amt > 50")
+filtered_df = input_df.select("moeda", "valor").filter("valor > 100")
 
 # SHUFFLE — groupBy define a chave
-grouped_df = filtered_df.groupBy("id")
+grouped_df = filtered_df.groupBy("moeda")
 
 # REDUCE — agrega cada grupo
-aggregated_df = grouped_df.agg(_sum("amt").alias("total"))
+aggregated_df = grouped_df.agg(_sum("valor").alias("total"))
 
 # WRITE — a action: só aqui tudo executa
 aggregated_df.write.mode("overwrite").csv(CAMINHO_SAIDA, header=True)
 
-display(spark.read.csv(CAMINHO_SAIDA, header=True).orderBy("id"))
+display(spark.read.csv(CAMINHO_SAIDA, header=True).orderBy("moeda"))
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC O resultado é o do board: **A 310, B 185, C 480, D 150**. Agora compare a execução real com o
+# MAGIC O resultado é o do board: **ADA 320, BTC 1050, ETH 610, SOL 300**. Agora compare a execução real com o
 # MAGIC desenho:
 # MAGIC - **Partições de entrada:** o desenho mostra 4 arquivos → 4 partições. Você viu o número real na
 # MAGIC   saída acima — ele depende de quantos cores o cluster tem, porque o Spark agrupa arquivos pequenos
@@ -258,6 +258,4 @@ display(dbutils.fs.ls(CAMINHO_SAIDA))
 # MAGIC Partições contadas e redistribuídas conscientemente, shuffle localizado ao vivo na Spark UI,
 # MAGIC `coalesce` vs. `repartition` diferenciados, e o padrão Map/Shuffle/Reduce rodado com o exemplo da
 # MAGIC aula — Módulo 4 fechado. Você agora fechou o modelo mental do curso inteiro: arquitetura (M1) →
-# MAGIC API (M2) → ETL (M3) → sistemas distribuídos (M4). A aula 5.1 amarra os quatro; se quiser aplicar
-# MAGIC esse modelo mental com acompanhamento antes dos próximos cursos saírem, a mentoria 1:1 está aberta
-# MAGIC agora.
+# MAGIC API (M2) → ETL (M3) → sistemas distribuídos (M4). A aula 5.1 amarra os quatro.

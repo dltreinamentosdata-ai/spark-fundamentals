@@ -175,7 +175,7 @@ else:
 # MAGIC são mais simples: o texto já está no formato de número, `try_cast("double")` resolve.
 # MAGIC
 # MAGIC A data sai certa porque a configuração lá em cima pôs a sessão em UTC, o mesmo relógio da API.
-# MAGIC Com a sessão no fuso de Brasília, meia-noite UTC seria 21h do dia anterior, e toda data sairia
+# MAGIC Com a sessão no fuso de Brasília, meia-noite UTC cairia na noite do dia anterior, e toda data sairia
 # MAGIC um dia antes.
 
 # COMMAND ----------
@@ -279,7 +279,7 @@ btc_final_df.select("data", "preco_usd", "preco_zscore_udf", "preco_zscore").sho
 # MAGIC
 # MAGIC ## Exercício 8 — consolide numa única cadeia
 # MAGIC
-# MAGIC Igual ao fechamento da demo oficial: uma célula só, do `spark.read` até `saveAsTable`, sem
+# MAGIC Agora uma célula só, do `spark.read` até `saveAsTable`, sem
 # MAGIC DataFrames intermediários soltos pela sessão. Só transformações e **uma** action no fim.
 # MAGIC
 # MAGIC Pra caber numa cadeia só, o Z-score aqui usa window function (`mean(...).over(janela)`), que calcula

@@ -3,6 +3,7 @@
 ## Project Structure & Module Organization
 
 - `notebooks/` contains the course labs as Databricks source-format Python notebooks. Files are numbered in teaching order, for example `lab-1-explorando-a-arquitetura-com-a-spark-ui.py`.
+- `boards/` contains one PDF per lesson, exported from the author's Excalidraw boards. Do not edit the PDFs here.
 - `README.md` documents prerequisites, dataset behavior, and the expected execution sequence.
 - Runtime data is not versioned. Labs create files under `/Volumes/<catalog>/spark_fundamentals/dados/` and managed tables in the `spark_fundamentals` schema.
 

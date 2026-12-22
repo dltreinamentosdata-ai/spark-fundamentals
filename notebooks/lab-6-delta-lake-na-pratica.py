@@ -2,7 +2,7 @@
 # MAGIC %md
 # MAGIC # Lab 6 — Delta Lake na prática: carga diária, time travel, MERGE e RESTORE
 # MAGIC
-# MAGIC **Fecha o Módulo 6 (Bônus).** `bitcoin_limpo` já é uma tabela Delta — o Lab 3 gravou ela com
+# MAGIC **Fecha o Módulo 6 (Extra: Delta Lake).** `bitcoin_limpo` já é uma tabela Delta — o Lab 3 gravou ela com
 # MAGIC `saveAsTable`, que no Databricks usa Delta por padrão, sem ninguém ter pedido. Este lab explora o
 # MAGIC que isso já dava de graça: histórico de versões, time travel, upsert com `MERGE` e a volta no tempo
 # MAGIC com `RESTORE`. E é aqui que o dataset deixa de ser um período fechado: você vai rodar a **carga
@@ -312,7 +312,7 @@ spark.sql(f"DESCRIBE HISTORY {TABELA_LIMPA}").select("version", "timestamp", "op
 # MAGIC No `DESCRIBE HISTORY` da tabela: aponte qual versão corresponde a qual operação, explique por que
 # MAGIC o `MERGE` vira um commit só, e por que o `RESTORE` aumentou o histórico em vez de diminuir.
 # MAGIC
-# MAGIC ## Fechamento — o bônus, numa frase
+# MAGIC ## Fechamento — o módulo, numa frase
 # MAGIC
 # MAGIC Delta não é mágica: é Parquet mais um log, que você acabou de ler várias vezes nesta sessão — e
 # MAGIC que cresce um commit por vez, a cada lote que chega.
