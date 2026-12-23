@@ -65,8 +65,8 @@ df_inferido.printSchema()
 # MAGIC abrir o arquivo e varrer o dado. É uma passada extra, paga antes de qualquer trabalho de verdade.
 # MAGIC
 # MAGIC E o resultado nem saiu bom. Como você viu no Lab 1, a API manda os números entre aspas, então tudo
-# MAGIC virou `string`, e as colunas vieram em ordem alfabética. Em outros arquivos o erro é mais
-# MAGIC traiçoeiro: telefone, CEP e número de conta viram número e perdem o zero à esquerda, sem aviso.
+# MAGIC virou `string`, e as colunas vieram em ordem alfabética. Num CSV o erro é mais
+# MAGIC traiçoeiro: telefone, CEP e número de conta só com dígitos viram número e perdem o zero à esquerda, sem aviso.
 # MAGIC
 # MAGIC Custo escondido e resultado que você não controla. Schema explícito resolve os dois.
 # MAGIC
@@ -288,9 +288,10 @@ df_desafio_withcolumn.explain()
 # MAGIC Os mesmos operadores, na mesma ordem. O plano físico é o mesmo. (A saída vem mais comprida que no
 # MAGIC Exercício 5 porque estas consultas já rodaram: o AQE mostra o plano inicial e o final.)
 # MAGIC
-# MAGIC O que aconteceu: o `sameSemantics` compara o plano **lógico**, antes de o otimizador terminar o
-# MAGIC trabalho. O `withColumn()` deixa um passo a mais nesse plano; o Catalyst elimina esse passo, e o que
-# MAGIC vai pra execução é idêntico. Lição: `sameSemantics` `True` prova que é a mesma consulta; `False`
+# MAGIC O que aconteceu: o `sameSemantics` compara o plano **lógico**, antes de passar pelo
+# MAGIC otimizador. O `withColumn()` já escreve nesse plano um passo (`Project`) que calcula a coluna. Na
+# MAGIC outra versão, quem cria esse mesmo passo é o Catalyst, na otimização. Por isso os dois terminam com
+# MAGIC os mesmos operadores. Lição: `sameSemantics` `True` prova que é a mesma consulta; `False`
 # MAGIC **não** prova que a execução é diferente — só que o caminho escrito foi outro. Quem dá a palavra
 # MAGIC final é o plano físico.
 # MAGIC
