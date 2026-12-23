@@ -34,8 +34,8 @@
 # MAGIC ## Configuração — onde este lab grava
 # MAGIC
 # MAGIC Tudo fica no Unity Catalog: os arquivos num **Volume** e, nos próximos labs, as tabelas no mesmo schema.
-# MAGIC `CATALOGO` pega o catálogo padrão do seu workspace; troque pelo nome de outro catálogo se quiser
-# MAGIC (se o nome tiver hífen, escreva entre crases). Você precisa de permissão pra criar schema nele.
+# MAGIC `CATALOGO` pega o catálogo padrão do seu workspace; troque pelo nome de outro catálogo se quiser.
+# MAGIC Você precisa de permissão pra criar schema nele.
 
 # COMMAND ----------
 
@@ -69,8 +69,8 @@ import json
 import os
 import urllib.request
 
-spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOGO}.{SCHEMA}")
-spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOGO}.{SCHEMA}.{VOLUME}")
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{CATALOGO}`.{SCHEMA}")
+spark.sql(f"CREATE VOLUME IF NOT EXISTS `{CATALOGO}`.{SCHEMA}.{VOLUME}")
 
 PASTA_BTC = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/btcusd"
 URL_API = (
@@ -216,11 +216,12 @@ btc_df.count()
 # MAGIC
 # MAGIC ## Exercício 4 — Spark UI × Master UI
 # MAGIC
-# MAGIC O Spark tem duas interfaces: a *Application UI* (uma por sessão — é a aba **Spark UI** que você
-# MAGIC acabou de usar) e a *Master UI* (uma por cluster — Workers, recursos, aplicações rodando). Na página
+# MAGIC O Spark tem duas interfaces: a *Application UI* (uma por aplicação — é a aba **Spark UI** que
+# MAGIC você acabou de usar) e a *Master UI* (uma por cluster — Workers, recursos, aplicações rodando). Na página
 # MAGIC do seu cluster, abra a aba da Master UI e veja a lista de Workers. Depois volte pra Spark UI e abra a
 # MAGIC aba **Executors**: confira quantos Executors existem, com quantos cores e quanta memória cada um.
-# MAGIC Lembra da aula 1.3? Tipicamente é um Executor por Worker.
+# MAGIC Lembra da aula 1.3? No Databricks é um Executor por Worker. A linha `driver` também aparece nessa lista,
+# MAGIC mas é o Driver, não um Executor de Worker.
 
 # COMMAND ----------
 

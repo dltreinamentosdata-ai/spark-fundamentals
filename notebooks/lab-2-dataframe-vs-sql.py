@@ -144,7 +144,7 @@ display(dbutils.fs.ls(CAMINHO_PARQUET))
 
 # COMMAND ----------
 
-TABELA_HISTORICO = f"{CATALOGO}.{SCHEMA}.bitcoin_historico"
+TABELA_HISTORICO = f"`{CATALOGO}`.{SCHEMA}.bitcoin_historico"
 
 df_schema_ddl.write.mode("overwrite").saveAsTable(TABELA_HISTORICO)
 
@@ -204,8 +204,8 @@ df_result.explain()
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC Leia os dois de baixo pra cima: mesmos operadores, na mesma ordem. Só mudam os números depois do
-# MAGIC `#` — identificadores internos que o Spark gera a cada consulta. É por causa deles que comparar o
+# MAGIC Leia os dois de baixo pra cima: mesmos operadores, na mesma ordem. Só mudam o número depois do
+# MAGIC `#` e o `plan_id` — identificadores internos que o Spark gera a cada consulta. É por causa deles que comparar o
 # MAGIC texto dos planos com `==` não funciona.
 
 # COMMAND ----------

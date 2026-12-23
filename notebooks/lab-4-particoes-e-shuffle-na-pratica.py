@@ -30,7 +30,7 @@ assert CATALOGO not in ("hive_metastore", "spark_catalog"), (
     "CATALOGO precisa ser um catálogo do Unity Catalog — troque o valor acima pelo nome do seu."
 )
 
-TABELA_LIMPA = f"{CATALOGO}.{SCHEMA}.bitcoin_limpo"
+TABELA_LIMPA = f"`{CATALOGO}`.{SCHEMA}.bitcoin_limpo"
 df = spark.table(TABELA_LIMPA)
 
 # COMMAND ----------
@@ -69,8 +69,8 @@ df.filter(col("preco_usd") > 1000).select("data", "faixa_preco").collect()
 # MAGIC %md
 # MAGIC Confira o Job na Spark UI: **1 Stage só**. `filter` + `select` são narrow transformations — cada
 # MAGIC partição é processada isolada, sem precisar do resultado de nenhuma outra. Repare que usamos
-# MAGIC `.collect()`, não `.count()`: `count()` soma um total global, e isso por si só já exige um segundo
-# MAGIC Stage (você viu isso no Lab 1); `.collect()` não agrega nada, só traz as linhas.
+# MAGIC `.collect()`, não `.count()`: com o filtro, o `count()` teria de somar um total global, e isso já
+# MAGIC pediria um segundo Stage (você viu isso no Lab 1); `.collect()` não agrega nada, só traz as linhas.
 # MAGIC
 # MAGIC ## Exercício 3 — dispare o shuffle
 # MAGIC
@@ -152,7 +152,7 @@ df_repart.repartition(2).explain()
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC Compare os dois planos, lendo de baixo pra cima. Cada linha `Exchange` é um shuffle.
+# MAGIC Compare os dois planos, lendo de baixo pra cima. Nestes planos, cada linha `Exchange` é um shuffle.
 # MAGIC - No `coalesce(2)`, o único `Exchange` é o do `repartition(8)` que já estava lá. O `Coalesce 2`
 # MAGIC   aparece em cima dele como um passo **sem troca**: só funde partições, não redistribui dado.
 # MAGIC - No `repartition(2)`, o plano tem um `Exchange RoundRobinPartitioning(2)`: redistribuição completa.
@@ -160,7 +160,7 @@ df_repart.repartition(2).explain()
 # MAGIC   último. É o otimizador da aula 2.2 cortando trabalho inútil.
 # MAGIC
 # MAGIC Resumo: `coalesce` nunca cria um shuffle novo (e por isso nunca aumenta o número de partições);
-# MAGIC `repartition` sempre cria.
+# MAGIC `repartition` pede um, e o otimizador só corta quando ele é redundante.
 # MAGIC
 # MAGIC ## Exercício 6 — a régua de sizing
 
@@ -189,7 +189,7 @@ print(f"Cores: {cores} | alvo (3x): {particoes_alvo} | partições agora: {df_di
 
 import os
 
-spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOGO}.{SCHEMA}.{VOLUME}")
+spark.sql(f"CREATE VOLUME IF NOT EXISTS `{CATALOGO}`.{SCHEMA}.{VOLUME}")
 CAMINHO_NEGOCIACOES = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/negociacoes"
 CAMINHO_SAIDA = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/total_por_moeda"
 

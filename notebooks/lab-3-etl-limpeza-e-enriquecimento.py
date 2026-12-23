@@ -5,8 +5,8 @@
 # MAGIC **Fecha o Módulo 3.** Chega de exemplo de brinquedo — este lab é o pipeline de ETL básico
 # MAGIC completo, do zero, na ordem que as aulas 3.1 e 3.2 defenderam: **projetar cedo, tratar nulos
 # MAGIC (inclusive um nulo disfarçado de texto), converter tipos, derivar coluna, categorizar, enriquecer**.
-# MAGIC A ordem não é enfeite: cada passo prepara o próximo, e o checkpoint no fim pede que você justifique
-# MAGIC cada um. É também aqui que o texto que os Labs 1 e 2 deixaram intocado finalmente vira número e
+# MAGIC Em alguns passos a ordem é obrigatória, em outros é só clareza, e o checkpoint no fim pede que você
+# MAGIC separe uns dos outros. É também aqui que o texto que os Labs 1 e 2 deixaram intocado finalmente vira número e
 # MAGIC data.
 # MAGIC
 # MAGIC **Ambiente:** o mesmo dos Labs 1 e 2 — Databricks Runtime 17.3 LTS, compute clássico, access mode
@@ -44,7 +44,7 @@ import os
 
 PASTA_BTC = f"/Volumes/{CATALOGO}/{SCHEMA}/{VOLUME}/btcusd"
 CAMINHO_HISTORICO = f"{PASTA_BTC}/btcusd_2011-08-18_2026-09-30.json"
-TABELA_LIMPA = f"{CATALOGO}.{SCHEMA}.bitcoin_limpo"
+TABELA_LIMPA = f"`{CATALOGO}`.{SCHEMA}.bitcoin_limpo"
 
 assert os.path.exists(CAMINHO_HISTORICO), "Arquivo do histórico não encontrado — rode o setup do Lab 1."
 
@@ -63,8 +63,8 @@ btc_raw_df = spark.read.format("json").schema(schema).load(CAMINHO_HISTORICO)
 # MAGIC ## Exercício 1 — projete cedo (*filter early, filter often*)
 # MAGIC
 # MAGIC O dataset bruto tem 6 colunas. O pipeline só precisa de 4: `timestamp`, `close` (o preço de
-# MAGIC fechamento do dia), `open` e `volume`. Corte agora, antes de gastar processamento limpando coluna
-# MAGIC que nem vai sobreviver — e renomeie com `col().alias()`, como na aula 3.1 (`alias()` é método do
+# MAGIC fechamento do dia), `open` e `volume`. Corte logo no começo: deixa claro o que o pipeline usa. O
+# MAGIC Catalyst já leria só essas colunas de qualquer jeito (aula 2.2). E renomeie com `col().alias()`, como na aula 3.1 (`alias()` é método do
 # MAGIC objeto Column).
 
 # COMMAND ----------
@@ -188,7 +188,7 @@ btc_convertido_df = (
     .withColumn("volume", col("volume_raw").try_cast("double"))
     .withColumn("data", timestamp_seconds(col("data_raw").try_cast("bigint")).cast("date"))
     .withColumn("ano", year(col("data")))
-    .filter(col("data").isNotNull() & col("preco_usd").isNotNull())  # descarta o que não converteu
+    .na.drop(subset=["data", "preco_usd", "abertura_usd", "volume"])  # descarta o que não converteu
 )
 
 print(f"Linhas depois da conversão: {btc_convertido_df.count()}")
@@ -197,9 +197,9 @@ btc_convertido_df.select("data", "ano", "preco_usd", "abertura_usd", "volume").s
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC O filtro no fim não derrubou nenhuma linha a mais: todo preço converteu e todo `timestamp` virou
-# MAGIC data. Ainda assim o padrão fica — `try_cast` + filtro é o que protege o pipeline no dia em que um
-# MAGIC lote vier num formato diferente.
+# MAGIC O `na.drop` no fim não derrubou nenhuma linha a mais: preço, abertura e volume converteram, e todo
+# MAGIC `timestamp` virou data. Ainda assim o padrão fica — `try_cast` + `na.drop` nas 4 colunas é o que
+# MAGIC protege o pipeline no dia em que um lote vier num formato diferente.
 # MAGIC
 # MAGIC `volume` é a quantidade de **bitcoins** negociados no dia, não o valor em dólar.
 # MAGIC
@@ -242,10 +242,11 @@ btc_categorizado_df.groupBy("faixa_preco").count().show()
 
 # COMMAND ----------
 
+import pandas as pd
 from pyspark.sql.functions import mean, stddev, pandas_udf
 
-# Um Pandas UDF recebe LOTES (até 10.000 linhas por padrão, nunca mais que uma partição), não o
-# DataFrame inteiro. Calcular média/desvio DENTRO da função normalizaria cada lote pela própria
+# Um Pandas UDF que devolve um valor por linha, como este, recebe LOTES (até 10.000 linhas por
+# padrão, nunca mais que uma partição), não o DataFrame inteiro. Calcular média/desvio DENTRO da função normalizaria cada lote pela própria
 # média. Aqui o dataset (5.490 linhas, 1 partição) cabe num lote só, então o erro nem apareceria —
 # mas apareceria com mais dado ou mais partições. O certo: calcular as estatísticas globais ANTES,
 # com uma agregação normal, e passar por closure.
@@ -256,7 +257,7 @@ media_global, desvio_global = stats["media"], stats["desvio"]
 
 
 @pandas_udf("double")
-def z_score(valor_series):
+def z_score(valor_series: pd.Series) -> pd.Series:
     return (valor_series - media_global) / desvio_global
 
 
@@ -306,7 +307,7 @@ bitcoin_limpo_df = (
     .withColumn("volume", col("volume_raw").try_cast("double"))
     .withColumn("data", timestamp_seconds(col("data_raw").try_cast("bigint")).cast("date"))
     .withColumn("ano", year(col("data")))
-    .filter(col("data").isNotNull() & col("preco_usd").isNotNull())
+    .na.drop(subset=["data", "preco_usd", "abertura_usd", "volume"])
     .withColumn("fechou_em_alta", when(col("preco_usd") > col("abertura_usd"), True).otherwise(False))
     .withColumn(
         "faixa_preco",
@@ -330,12 +331,19 @@ display(spark.table(TABELA_LIMPA).limit(10))
 # MAGIC %md
 # MAGIC ## Checkpoint
 # MAGIC
-# MAGIC Para cada passo do pipeline, explique **por que** aquela ordem — não decore, justifique:
-# MAGIC - por que projetar (Exercício 1) vem antes de limpar nulo?
+# MAGIC Para cada passo do pipeline, explique **por que** aquela ordem — não decore, justifique. Atenção: em
+# MAGIC alguns a ordem é obrigatória; em outros é só clareza, porque o Catalyst reorganiza o plano.
+# MAGIC - projetar (Exercício 1) antes de limpar nulo: obrigatório ou clareza?
 # MAGIC - por que `isNull()` sozinho não bastou no Exercício 2 — e o que isso ensina sobre confiar cego em
 # MAGIC   um único método de diagnóstico?
-# MAGIC - por que limpar nulo (Exercício 3) vem antes de converter (Exercício 4)?
+# MAGIC - limpar nulo (Exercício 3) antes de converter (Exercício 4): obrigatório ou clareza?
 # MAGIC - por que categorizar (Exercício 6) só faz sentido depois da conversão (Exercício 4)?
+# MAGIC
+# MAGIC Resposta: projetar primeiro é clareza (compare com `explain()`: projetar no começo ou no fim dá o
+# MAGIC mesmo plano). Limpar primeiro também: na outra ordem saem as mesmas linhas, e o plano tem os mesmos
+# MAGIC operadores.
+# MAGIC Categorizar depois de converter é obrigatório: antes, `preco_raw` ainda é texto. E `isNull()` não
+# MAGIC enxerga ausência gravada como valor, aqui o volume `"0.00000000"`.
 # MAGIC
 # MAGIC Se travar em alguma, volte pra aula 3.1 antes de seguir.
 # MAGIC

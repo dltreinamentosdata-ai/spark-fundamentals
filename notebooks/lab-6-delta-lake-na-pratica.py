@@ -17,6 +17,9 @@
 # MAGIC
 # MAGIC **Requer os Labs 1 e 3 já rodados** — este lab acrescenta arquivos na pasta que o Lab 1 criou e
 # MAGIC lê e modifica a tabela `bitcoin_limpo` que o Lab 3 gravou.
+# MAGIC **Se o Lab 3 rodou há mais de 7 dias, rode ele de novo antes de começar:** em tabela gerenciada do
+# MAGIC Unity Catalog, o time travel e o `RESTORE` bloqueiam versões mais velhas que isso, por padrão, e os
+# MAGIC Exercícios 3 e 6 falhariam.
 # MAGIC No último exercício você desfaz todas as mudanças. Se parar antes dele, rode o Lab 3 de novo
 # MAGIC antes de repetir este lab — assim a tabela volta ao estado limpo.
 # MAGIC
@@ -34,7 +37,7 @@ assert CATALOGO not in ("hive_metastore", "spark_catalog"), (
     "CATALOGO precisa ser um catálogo do Unity Catalog — troque o valor acima pelo nome do seu."
 )
 
-TABELA_LIMPA = f"{CATALOGO}.{SCHEMA}.bitcoin_limpo"
+TABELA_LIMPA = f"`{CATALOGO}`.{SCHEMA}.bitcoin_limpo"
 
 # O timestamp da API marca meia-noite em UTC. A sessão no mesmo relógio garante a data certa.
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -59,7 +62,8 @@ spark.sql(f"DESCRIBE HISTORY {TABELA_LIMPA}").select("version", "timestamp", "op
 # MAGIC
 # MAGIC No histórico, cada linha é um commit no `_delta_log`. Se você rodou o Lab 3 mais de uma vez, vai
 # MAGIC ver mais de uma linha: cada execução gravou uma versão nova, não uma sobrescrita silenciosa. Leia a
-# MAGIC coluna `operation` — ela diz o que criou cada versão.
+# MAGIC coluna `operation` — ela diz o que criou cada versão. Se aparecer `OPTIMIZE`, `VACUUM START`,
+# MAGIC `VACUUM END` ou `SET TBLPROPERTIES`, é a manutenção automática do Databricks. Procure pela operação, não pela posição.
 # MAGIC
 # MAGIC Guarde o número da versão mais recente: é pra ela que vamos voltar no fim.
 
@@ -151,7 +155,8 @@ display(dbutils.fs.ls(PASTA_BTC))
 # MAGIC carregado** é a própria tabela, pelo maior valor de `data`. Só passa o que vem depois dele.
 # MAGIC
 # MAGIC O Z-score dos dias novos usa a média e o desvio que a tabela já tem, pra ficar na mesma régua das
-# MAGIC linhas antigas.
+# MAGIC linhas antigas. Isso vale pra esta carga: numa carga diária de verdade a média muda a cada lote, e aí
+# MAGIC ou você fixa a régua, ou recalcula a coluna inteira.
 
 # COMMAND ----------
 
@@ -177,7 +182,7 @@ novos_df = (
     .withColumn("volume", col("volume_raw").try_cast("double"))
     .withColumn("data", timestamp_seconds(col("data_raw").try_cast("bigint")).cast("date"))
     .withColumn("ano", year(col("data")))
-    .filter(col("data").isNotNull() & col("preco_usd").isNotNull())
+    .na.drop(subset=["data", "preco_usd", "abertura_usd", "volume"])
     .filter(col("data") > ultimo_dia)  # só o que a tabela ainda não tem
     .withColumn("fechou_em_alta", when(col("preco_usd") > col("abertura_usd"), True).otherwise(False))
     .withColumn(
@@ -198,8 +203,8 @@ spark.sql(f"DESCRIBE HISTORY {TABELA_LIMPA}").select("version", "timestamp", "op
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC Apareceu **uma linha nova** no topo, com `version` maior que a inicial. Os arquivos Parquet que já
-# MAGIC existiam não foram tocados — o `_delta_log` só ganhou um commit novo, listando o arquivo que este
+# MAGIC Apareceu um `WRITE` novo, com `version` maior que a inicial. Os arquivos Parquet que já
+# MAGIC existiam não foram tocados — o `_delta_log` só ganhou um commit novo, listando o que este
 # MAGIC append acrescentou. É assim que uma tabela Delta cresce um lote por dia.
 # MAGIC
 # MAGIC ## Exercício 3 — time travel
@@ -231,8 +236,8 @@ spark.sql(f"SELECT count(*) AS linhas FROM {TABELA_LIMPA} VERSION AS OF {versao_
 
 # COMMAND ----------
 
-data_existente = df.selectExpr("min(data)").first()[0]
-data_nova = df.selectExpr("max(data)").first()[0] + datetime.timedelta(days=1)   # o dia seguinte ao último da tabela
+data_existente = df_atual.selectExpr("min(data)").first()[0]
+data_nova = df_atual.selectExpr("max(data)").first()[0] + datetime.timedelta(days=1)   # o dia seguinte ao último da tabela
 
 spark.sql(f"""
     SELECT data, preco_usd FROM {TABELA_LIMPA}
@@ -271,6 +276,9 @@ spark.sql(f"""
 # MAGIC **inserida** (a data nova) — no mesmo comando. `whenMatchedUpdate` age nas linhas que casaram;
 # MAGIC `whenNotMatchedInsert`, nas que não casaram. É isso que dá ao `MERGE` o nome de upsert.
 # MAGIC
+# MAGIC De propósito, este `MERGE` só mexe no preço: `faixa_preco` da linha atualizada ficou com o valor
+# MAGIC antigo, e a linha nova ficou com `NULL` nas outras colunas. O `RESTORE` do fim desfaz isso.
+# MAGIC
 # MAGIC ## Exercício 5 — ligando operação a versão
 
 # COMMAND ----------
@@ -302,7 +310,8 @@ spark.sql(f"DESCRIBE HISTORY {TABELA_LIMPA}").select("version", "timestamp", "op
 # MAGIC %md
 # MAGIC A tabela voltou a ter o número de linhas do início — e o histórico **não encolheu**: ganhou mais
 # MAGIC uma linha, `RESTORE`. O log nunca é reescrito; voltar no tempo é, ele mesmo, um commit novo. As
-# MAGIC versões da carga diária e do `MERGE` continuam lá, consultáveis por time travel.
+# MAGIC versões da carga diária e do `MERGE` continuam lá, consultáveis por time travel dentro do
+# MAGIC prazo de 7 dias.
 # MAGIC
 # MAGIC Os arquivos que a extração baixou continuam na pasta. Se você rodar este lab de novo, a carga
 # MAGIC diária reaproveita esses arquivos e só chama a API pelos dias que ainda faltam.
